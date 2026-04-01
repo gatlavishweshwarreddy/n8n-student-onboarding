@@ -92,6 +92,17 @@ Test the workflow
 Testing Procedure
 Submit test form with sample student info
 
+Workflow Demo
+
+A 40-second video demonstrating the workflow execution is included. The video shows:
+
+Form submission with student details
+Automatic creation of Slack private channel
+Notion database record creation
+Google Drive folder creation with "Task 3.docx" copied
+
+Usage: View the video to understand the workflow in action and verify functionality before importing the workflow JSON.
+
 
 Check:
 
