@@ -1,0 +1,347 @@
+{
+  "name": "My workflow 2",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Form Submission",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "First Name"
+            },
+            {
+              "fieldLabel": "Last Name "
+            },
+            {
+              "fieldLabel": "Email"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.5,
+      "position": [
+        0,
+        -16
+      ],
+      "id": "446131eb-b93f-4e9e-88f4-50d2a54e5f18",
+      "name": "On form submission",
+      "webhookId": "eb929b7a-d7c1-4d5d-9cf9-9ec321c0d861"
+    },
+    {
+      "parameters": {
+        "jsCode": "const newStudentFirstName = $(\"On form submission\").first().json[\"First Name\"] || '';\nconst newStudentLastName = $(\"On form submission\").first().json[\"Last Name \"] || '';\n\nfunction sanitizeForSlack(text) {\n  return text.toLowerCase()\n    .replace(/[^a-z0-9-_]/g, '-')\n    .replace(/-+/g, '-')\n    .replace(/^-|-$/g, '');\n}\n\nfunction getNumberOfStudentsWithTheSameName() {\n  const objectIsEmpty = Object.keys($input.first().json).length === 0;\n  if (objectIsEmpty) return 0;\n  \n  let counter = 0;\n  $input.all().forEach((student) => {\n    const firstNameProp = student.json.properties?.[\"First Name\"]?.title?.[0]?.plain_text || '';\n    const lastNameProp = student.json.properties?.[\"Last Name\"]?.rich_text?.[0]?.plain_text || '';\n    \n    if (\n      firstNameProp && lastNameProp &&\n      firstNameProp.toLowerCase() === newStudentFirstName.toLowerCase() &&\n      lastNameProp.toLowerCase() === newStudentLastName.toLowerCase()\n    ) {\n      counter++;\n    }\n  });\n  return counter;\n}\n\nfunction getNewChannelName() {\n  const counter = getNumberOfStudentsWithTheSameName();\n  const sanitizedFirst = sanitizeForSlack(newStudentFirstName);\n  const sanitizedLast = sanitizeForSlack(newStudentLastName);\n  \n  if (counter == 0) {\n    return `${sanitizedFirst}-${sanitizedLast}-private-channel`;\n  }\n  return `${sanitizedFirst}-${sanitizedLast}-private-channel-${counter}`;\n}\n\nfunction getNewFolderName() {\n  const counter = getNumberOfStudentsWithTheSameName();\n  \n  if (counter == 0) {\n    return `${newStudentFirstName}-${newStudentLastName}`;\n  }\n  return `${newStudentFirstName}-${newStudentLastName}-${counter}`;\n}\n\nreturn {\n  newChannelName: getNewChannelName(),\n  newFolderName: getNewFolderName()\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        -16
+      ],
+      "id": "d45f25bb-a8ac-44fd-8956-e70aa34dd76f",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "resource": "channel",
+        "operation": "invite",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $json.id }}",
+          "mode": "id"
+        },
+        "userIds": [
+          "U0APWMPH8KV"
+        ]
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        896,
+        -16
+      ],
+      "id": "58b5ed46-dd09-4767-ab63-ebc5ffe0558c",
+      "name": "Invite a user to a channel",
+      "webhookId": "95a7b935-15c5-4d47-96fe-b5da8138000d",
+      "credentials": {
+        "slackApi": {
+          "id": "B1dMFdnj8BDgcH32",
+          "name": "Slack account 7"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "databaseId": {
+          "__rl": true,
+          "value": "33435bf5-dfa7-8006-9725-fb325155c51e",
+          "mode": "list",
+          "cachedResultName": "Students Table",
+          "cachedResultUrl": "https://www.notion.so/33435bf5dfa780069725fb325155c51e"
+        },
+        "propertiesUi": {
+          "propertyValues": [
+            {
+              "key": "Email|email",
+              "emailValue": "={{ $('On form submission').first().json.Email }}",
+              "relationValue": ""
+            },
+            {
+              "key": "First Name|title",
+              "title": "={{ $('On form submission').first().json['First Name'] }}",
+              "relationValue": ""
+            },
+            {
+              "key": "Last Name|rich_text",
+              "textContent": "={{ $('On form submission').first().json['Last Name '] }}",
+              "relationValue": ""
+            },
+            {
+              "key": "Slack Private Channel|rich_text",
+              "textContent": "={{ $(\"Code in JavaScript\").item.json.newChannelName }}",
+              "relationValue": ""
+            },
+            {
+              "key": "Drive Folder Name|rich_text",
+              "textContent": "={{ $(\"Code in JavaScript\").item.json.newFolderName }}",
+              "relationValue": ""
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        -16
+      ],
+      "id": "3944811e-3439-4c8e-a114-a56115ba919a",
+      "name": "Create a database page",
+      "credentials": {
+        "notionApi": {
+          "id": "1Mivl9xvWgeupvay",
+          "name": "Notion account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "channel",
+        "channelId": "={{ $json.newChannelName }}",
+        "channelVisibility": "private"
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        672,
+        -16
+      ],
+      "id": "5c9f8f4e-1dc9-4f59-8032-b93fd65b243d",
+      "name": "Create a channel",
+      "webhookId": "ef5854f2-aca0-422a-b707-c7d619b80d87",
+      "credentials": {
+        "slackApi": {
+          "id": "8tfyPetFkWzRFI8G",
+          "name": "Slack account 6"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "operation": "getAll",
+        "databaseId": {
+          "__rl": true,
+          "value": "33435bf5-dfa7-8006-9725-fb325155c51e",
+          "mode": "list",
+          "cachedResultName": "Students Table",
+          "cachedResultUrl": "https://www.notion.so/33435bf5dfa780069725fb325155c51e"
+        },
+        "returnAll": true,
+        "simple": "={{ true }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 2.2,
+      "position": [
+        224,
+        -16
+      ],
+      "id": "91c480b6-28f4-4314-b0f9-1e70391b900e",
+      "name": "Get many database pages",
+      "alwaysOutputData": false,
+      "credentials": {
+        "notionApi": {
+          "id": "1Mivl9xvWgeupvay",
+          "name": "Notion account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "folder",
+        "name": "={{ $(\"Code in JavaScript\").item.json.newFolderName }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "root",
+          "mode": "list",
+          "cachedResultName": "/ (Root folder)",
+          "cachedResultUrl": "https://drive.google.com/drive"
+        },
+        "options": {}
+      },
+      "id": "24e55afb-ab10-41d3-975f-899a3bf59062",
+      "name": "Create folder",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1344,
+        -16
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "DceODh2nYIIcmOiW",
+          "name": "Google Drive OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "copy",
+        "fileId": {
+          "__rl": true,
+          "value": "1J6lwZEMf6BLVinjzksJVkmMd9BwzYQN9",
+          "mode": "list",
+          "cachedResultName": "Task 3.docx",
+          "cachedResultUrl": "https://docs.google.com/document/d/1J6lwZEMf6BLVinjzksJVkmMd9BwzYQN9/edit?usp=drivesdk&ouid=100664543653482386021&rtpof=true&sd=true"
+        },
+        "sameFolder": false,
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "={{ $(\"Create folder\").item.json.id }}",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "id": "048cff6d-6577-4382-87b7-eddf80dbd509",
+      "name": "Copy file",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1568,
+        -16
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "DceODh2nYIIcmOiW",
+          "name": "Google Drive OAuth2 API"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Get many database pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Create a channel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Invite a user to a channel": {
+      "main": [
+        [
+          {
+            "node": "Create a database page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create a channel": {
+      "main": [
+        [
+          {
+            "node": "Invite a user to a channel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many database pages": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create a database page": {
+      "main": [
+        [
+          {
+            "node": "Create folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create folder": {
+      "main": [
+        [
+          {
+            "node": "Copy file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "4ecb212e-46d8-4174-8818-23cf600deec2",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f76b3a1ce58af7f903666d3bfccc87d13ea7eac0078e9e4b2de6a10602928b1f"
+  },
+  "id": "AJ1vYkUgSYVro5g5",
+  "tags": []
+}
